@@ -461,25 +461,30 @@ async def load_mcp_tools(
     """
     configurable = Configuration.from_runnable_config(config)
     
+    mcp_config = configurable.mcp_config
+    if not mcp_config:
+        return []
+
     # Step 1: Handle authentication if required
-    if configurable.mcp_config and configurable.mcp_config.auth_required:
+    if mcp_config.auth_required:
         mcp_tokens = await fetch_tokens(config)
     else:
         mcp_tokens = None
+
+    if mcp_config.auth_required and not mcp_tokens:
+        raise RuntimeError("Configured MCP tools require authentication, but no valid MCP token is available.")
     
     # Step 2: Validate configuration requirements
     config_valid = (
-        configurable.mcp_config and 
-        configurable.mcp_config.url and 
-        configurable.mcp_config.tools and 
-        (mcp_tokens or not configurable.mcp_config.auth_required)
+        mcp_config.url and 
+        mcp_config.tools
     )
     
     if not config_valid:
-        return []
+        raise RuntimeError("MCP tools were configured, but the MCP URL or tool allowlist is missing.")
     
     # Step 3: Set up MCP server connection
-    server_url = configurable.mcp_config.url.rstrip("/") + "/mcp"
+    server_url = mcp_config.url.rstrip("/") + "/mcp"
     
     # Configure authentication headers if tokens are available
     auth_headers = None
@@ -499,9 +504,8 @@ async def load_mcp_tools(
     try:
         client = MultiServerMCPClient(mcp_server_config)
         available_mcp_tools = await client.get_tools()
-    except Exception:
-        # If MCP server connection fails, return empty list
-        return []
+    except Exception as e:
+        raise RuntimeError(f"Configured MCP tools are unavailable: {e}") from e
     
     # Step 5: Filter and configure tools
     configured_tools = []
@@ -514,12 +518,15 @@ async def load_mcp_tools(
             continue
         
         # Only include tools specified in configuration
-        if mcp_tool.name not in set(configurable.mcp_config.tools):
+        if mcp_tool.name not in set(mcp_config.tools):
             continue
         
         # Wrap tool with authentication handling and add to list
         enhanced_tool = wrap_mcp_authenticate_tool(mcp_tool)
         configured_tools.append(enhanced_tool)
+
+    if not configured_tools:
+        raise RuntimeError("None of the configured MCP tools were available from the MCP server.")
     
     return configured_tools
 
