@@ -604,6 +604,30 @@ researcher_builder.add_edge("compress_research", END)      # Exit point after co
 # Compile researcher subgraph for parallel execution by supervisor
 researcher_subgraph = researcher_builder.compile()
 
+TRUNCATION_NOTICE = "\n\n[Content truncated during token-limit recovery.]"
+
+def build_findings_from_notes(notes: list[str], char_limit: int | None = None) -> str:
+    """Build final-report findings while preserving coverage across research notes."""
+    findings = "\n\n".join(notes)
+    if char_limit is None or len(findings) <= char_limit or not notes:
+        return findings
+
+    separator = "\n\n"
+    separator_budget = len(separator) * max(len(notes) - 1, 0)
+    content_budget = max(char_limit - separator_budget, len(notes))
+    per_note_budget = max(content_budget // len(notes), 1)
+
+    truncated_notes = []
+    for note in notes:
+        if len(note) <= per_note_budget:
+            truncated_notes.append(note)
+            continue
+
+        available = max(per_note_budget - len(TRUNCATION_NOTICE), 1)
+        truncated_notes.append(note[:available] + TRUNCATION_NOTICE)
+
+    return separator.join(truncated_notes)
+
 async def final_report_generation(state: AgentState, config: RunnableConfig):
     """Generate the final comprehensive research report with retry logic for token limits.
     
@@ -620,7 +644,7 @@ async def final_report_generation(state: AgentState, config: RunnableConfig):
     # Step 1: Extract research findings and prepare state cleanup
     notes = state.get("notes", [])
     cleared_state = {"notes": {"type": "override", "value": []}}
-    findings = "\n".join(notes)
+    findings = build_findings_from_notes(notes)
     
     # Step 2: Configure the final report generation model
     configurable = Configuration.from_runnable_config(config)
@@ -678,8 +702,8 @@ async def final_report_generation(state: AgentState, config: RunnableConfig):
                     # Subsequent retries: reduce by 10% each time
                     findings_token_limit = int(findings_token_limit * 0.9)
                 
-                # Truncate findings and retry
-                findings = findings[:findings_token_limit]
+                # Truncate findings across notes and retry
+                findings = build_findings_from_notes(notes, findings_token_limit)
                 continue
             else:
                 # Non-token-limit error: return error immediately
