@@ -9,6 +9,16 @@ from introspection_sdk import IntrospectionCallbackHandler
 from langchain_core.runnables import RunnableConfig
 
 _SERVICE_NAME = "open-deep-research"
+_AGENT_NAME = "Deep Researcher"
+
+
+class DeepResearcherIntrospectionCallbackHandler(IntrospectionCallbackHandler):
+    def _create_child_span(self, name, run_id, parent_run_id=None):
+        span = super()._create_child_span(name, run_id, parent_run_id)
+        span.set_attribute("gen_ai.agent.name", _AGENT_NAME)
+        return span
+
+
 _handler: IntrospectionCallbackHandler | None = None
 
 
@@ -18,7 +28,7 @@ def _get_handler() -> IntrospectionCallbackHandler | None:
         return _handler
     if not os.environ.get("INTROSPECTION_TOKEN"):
         return None
-    _handler = IntrospectionCallbackHandler(service_name=_SERVICE_NAME)
+    _handler = DeepResearcherIntrospectionCallbackHandler(service_name=_SERVICE_NAME)
     return _handler
 
 
