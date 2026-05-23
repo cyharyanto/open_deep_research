@@ -302,10 +302,18 @@ async def supervisor_tools(state: SupervisorState, config: RunnableConfig) -> Co
                 for tool_call in allowed_conduct_research_calls
             ]
             
-            tool_results = await asyncio.gather(*research_tasks)
+            tool_results = await asyncio.gather(*research_tasks, return_exceptions=True)
             
             # Create tool messages with research results
             for observation, tool_call in zip(tool_results, allowed_conduct_research_calls):
+                if isinstance(observation, Exception):
+                    all_tool_messages.append(ToolMessage(
+                        content=f"Error conducting research for this topic: {observation}",
+                        name=tool_call["name"],
+                        tool_call_id=tool_call["id"]
+                    ))
+                    continue
+
                 all_tool_messages.append(ToolMessage(
                     content=observation.get("compressed_research", "Error synthesizing research report: Maximum retries exceeded"),
                     name=tool_call["name"],
@@ -324,6 +332,7 @@ async def supervisor_tools(state: SupervisorState, config: RunnableConfig) -> Co
             raw_notes_concat = "\n".join([
                 "\n".join(observation.get("raw_notes", [])) 
                 for observation in tool_results
+                if not isinstance(observation, Exception)
             ])
             
             if raw_notes_concat:
@@ -331,7 +340,7 @@ async def supervisor_tools(state: SupervisorState, config: RunnableConfig) -> Co
                 
         except Exception as e:
             # Handle research execution errors
-            if is_token_limit_exceeded(e, configurable.research_model) or True:
+            if is_token_limit_exceeded(e, configurable.research_model):
                 # Token limit exceeded or other error - end research phase
                 return Command(
                     goto=END,
@@ -340,6 +349,12 @@ async def supervisor_tools(state: SupervisorState, config: RunnableConfig) -> Co
                         "research_brief": state.get("research_brief", "")
                     }
                 )
+            for tool_call in conduct_research_calls[:configurable.max_concurrent_research_units]:
+                all_tool_messages.append(ToolMessage(
+                    content=f"Error conducting research for this topic: {e}",
+                    name=tool_call["name"],
+                    tool_call_id=tool_call["id"]
+                ))
     
     # Step 3: Return command with all tool results
     update_payload["supervisor_messages"] = all_tool_messages
