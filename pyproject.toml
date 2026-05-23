@@ -7,7 +7,7 @@ authors = [
 ]
 readme = "README.md"
 license = { text = "MIT" }
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "langgraph>=0.5.4",
     "langchain-community>=0.3.9",
@@ -40,6 +40,7 @@ dependencies = [
     "langchain-google-vertexai>=2.0.25",
     "langchain-google-genai>=2.1.5",
     "ipykernel>=6.29.5",
+    "introspection-sdk>=0.4.2",
     "supabase>=2.15.3",
     "mcp>=1.9.4",
     "langchain-aws>=0.2.28",

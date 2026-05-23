@@ -39,6 +39,7 @@ from open_deep_research.state import (
     ResearchQuestion,
     SupervisorState,
 )
+from open_deep_research.instrumentation import with_introspection
 from open_deep_research.utils import (
     anthropic_websearch_called,
     get_all_tools,
@@ -82,7 +83,8 @@ async def clarify_with_user(state: AgentState, config: RunnableConfig) -> Comman
         "model": configurable.research_model,
         "max_tokens": configurable.research_model_max_tokens,
         "api_key": get_api_key_for_model(configurable.research_model, config),
-        "tags": ["langsmith:nostream"]
+        "tags": ["langsmith:nostream"],
+        **with_introspection(config, agent_name="Deep Researcher"),
     }
     
     # Configure model with structured output and retry logic
@@ -135,7 +137,8 @@ async def write_research_brief(state: AgentState, config: RunnableConfig) -> Com
         "model": configurable.research_model,
         "max_tokens": configurable.research_model_max_tokens,
         "api_key": get_api_key_for_model(configurable.research_model, config),
-        "tags": ["langsmith:nostream"]
+        "tags": ["langsmith:nostream"],
+        **with_introspection(config, agent_name="Deep Researcher"),
     }
     
     # Configure model for structured research question generation
@@ -195,7 +198,8 @@ async def supervisor(state: SupervisorState, config: RunnableConfig) -> Command[
         "model": configurable.research_model,
         "max_tokens": configurable.research_model_max_tokens,
         "api_key": get_api_key_for_model(configurable.research_model, config),
-        "tags": ["langsmith:nostream"]
+        "tags": ["langsmith:nostream"],
+        **with_introspection(config, agent_name="Deep Researcher"),
     }
     
     # Available tools: research delegation, completion signaling, and strategic thinking
@@ -393,7 +397,8 @@ async def researcher(state: ResearcherState, config: RunnableConfig) -> Command[
         "model": configurable.research_model,
         "max_tokens": configurable.research_model_max_tokens,
         "api_key": get_api_key_for_model(configurable.research_model, config),
-        "tags": ["langsmith:nostream"]
+        "tags": ["langsmith:nostream"],
+        **with_introspection(config, agent_name="Deep Researcher"),
     }
     
     # Prepare system prompt with MCP context if available
@@ -528,7 +533,8 @@ async def compress_research(state: ResearcherState, config: RunnableConfig):
         "model": configurable.compression_model,
         "max_tokens": configurable.compression_model_max_tokens,
         "api_key": get_api_key_for_model(configurable.compression_model, config),
-        "tags": ["langsmith:nostream"]
+        "tags": ["langsmith:nostream"],
+        **with_introspection(config, agent_name="Deep Researcher"),
     })
     
     # Step 2: Prepare messages for compression
@@ -628,7 +634,8 @@ async def final_report_generation(state: AgentState, config: RunnableConfig):
         "model": configurable.final_report_model,
         "max_tokens": configurable.final_report_model_max_tokens,
         "api_key": get_api_key_for_model(configurable.final_report_model, config),
-        "tags": ["langsmith:nostream"]
+        "tags": ["langsmith:nostream"],
+        **with_introspection(config, agent_name="Deep Researcher"),
     }
     
     # Step 3: Attempt report generation with token limit retry logic
