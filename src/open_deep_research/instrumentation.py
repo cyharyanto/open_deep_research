@@ -20,7 +20,36 @@ def _introspection_callback() -> Any | None:
 
     from introspection_sdk import IntrospectionCallbackHandler
 
-    return IntrospectionCallbackHandler(service_name=SERVICE_NAME)
+    class DeepResearcherIntrospectionCallbackHandler(IntrospectionCallbackHandler):
+        def on_chat_model_start(self, serialized, messages, *, run_id, **kwargs):
+            super().on_chat_model_start(
+                serialized, messages, run_id=run_id, **kwargs
+            )
+            span = self._spans.get(str(run_id))
+            provider = self._extract_provider(serialized)
+            if span is not None and provider:
+                span.set_attribute("gen_ai.provider.name", provider)
+
+        def on_llm_start(self, serialized, prompts, *, run_id, **kwargs):
+            super().on_llm_start(serialized, prompts, run_id=run_id, **kwargs)
+            span = self._spans.get(str(run_id))
+            provider = self._extract_provider(serialized)
+            if span is not None and provider:
+                span.set_attribute("gen_ai.provider.name", provider)
+
+        def on_llm_end(self, response, *, run_id, **kwargs):
+            span = self._spans.get(str(run_id))
+            if span is not None:
+                llm_output = getattr(response, "llm_output", None)
+                if isinstance(llm_output, dict) and not (
+                    llm_output.get("model") or llm_output.get("model_name")
+                ):
+                    request_model = span.attributes.get("gen_ai.request.model")
+                    if request_model:
+                        llm_output["model"] = request_model
+            super().on_llm_end(response, run_id=run_id, **kwargs)
+
+    return DeepResearcherIntrospectionCallbackHandler(service_name=SERVICE_NAME)
 
 
 def _conversation_id(config: RunnableConfig | None) -> str | None:
