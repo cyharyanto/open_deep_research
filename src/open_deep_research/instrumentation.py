@@ -18,6 +18,21 @@ class DeepResearcherIntrospectionCallbackHandler(IntrospectionCallbackHandler):
         span.set_attribute("gen_ai.agent.name", _AGENT_NAME)
         return span
 
+    def on_chat_model_start(self, serialized, messages, *, run_id, parent_run_id=None, tags=None, metadata=None, **kwargs):
+        super().on_chat_model_start(
+            serialized,
+            messages,
+            run_id=run_id,
+            parent_run_id=parent_run_id,
+            tags=tags,
+            metadata=metadata,
+            **kwargs,
+        )
+        span = self._spans.get(str(run_id))
+        provider = self._extract_provider(serialized)
+        if span is not None and provider:
+            span.set_attribute("gen_ai.provider.name", provider)
+
 
 _handler: IntrospectionCallbackHandler | None = None
 
