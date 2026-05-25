@@ -1583,6 +1583,20 @@ wheels = [
 ]
 
 [[package]]
+name = "introspection-sdk"
+version = "0.4.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "openai", marker = "python_full_version >= '3.11'" },
+    { name = "opentelemetry-exporter-otlp-proto-http", marker = "python_full_version >= '3.11'" },
+    { name = "opentelemetry-sdk", marker = "python_full_version >= '3.11'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/e5/f7/7fb62205e46e5ac5725ef82f226a25b5ef97116882fb3fd3921dc6fcf41c/introspection_sdk-0.4.2.tar.gz", hash = "sha256:5d985a7866fcd9d2aa1e6c3bdb998938400dc591784446c95cfeca020b13d52e", size = 53248, upload-time = "2026-05-13T08:01:55.898Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/60/19/10d53a9f2aadfce5e0a76025270e7182ef42058d7ca521719ca4178f35d7/introspection_sdk-0.4.2-py3-none-any.whl", hash = "sha256:1d7d0acdc46027c17bf1ae302f30892b391445f30ba170f485be767772c0c352", size = 66176, upload-time = "2026-05-13T08:01:54.598Z" },
+]
+
+[[package]]
 name = "ipykernel"
 version = "6.29.5"
 source = { registry = "https://pypi.org/simple" }
@@ -2870,6 +2884,7 @@ dependencies = [
     { name = "duckduckgo-search" },
     { name = "exa-py" },
     { name = "httpx" },
+    { name = "introspection-sdk", marker = "python_full_version >= '3.11'" },
     { name = "ipykernel" },
     { name = "langchain-anthropic" },
     { name = "langchain-aws" },
@@ -2915,6 +2930,7 @@ requires-dist = [
     { name = "duckduckgo-search", specifier = ">=3.0.0" },
     { name = "exa-py", specifier = ">=1.8.8" },
     { name = "httpx", specifier = ">=0.24.0" },
+    { name = "introspection-sdk", marker = "python_full_version >= '3.11'", specifier = "==0.4.2" },
     { name = "ipykernel", specifier = ">=6.29.5" },
     { name = "langchain-anthropic", specifier = ">=0.3.15" },
     { name = "langchain-aws", specifier = ">=0.2.28" },
