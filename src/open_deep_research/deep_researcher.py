@@ -19,6 +19,7 @@ from langgraph.types import Command
 from open_deep_research.configuration import (
     Configuration,
 )
+from open_deep_research.instrumentation import instrumented_config
 from open_deep_research.prompts import (
     clarify_with_user_instructions,
     compress_research_simple_human_message,
@@ -90,7 +91,7 @@ async def clarify_with_user(state: AgentState, config: RunnableConfig) -> Comman
         configurable_model
         .with_structured_output(ClarifyWithUser)
         .with_retry(stop_after_attempt=configurable.max_structured_output_retries)
-        .with_config(model_config)
+        .with_config(instrumented_config(config, "clarify_with_user", model_config))
     )
     
     # Step 3: Analyze whether clarification is needed
@@ -143,7 +144,7 @@ async def write_research_brief(state: AgentState, config: RunnableConfig) -> Com
         configurable_model
         .with_structured_output(ResearchQuestion)
         .with_retry(stop_after_attempt=configurable.max_structured_output_retries)
-        .with_config(research_model_config)
+        .with_config(instrumented_config(config, "write_research_brief", research_model_config))
     )
     
     # Step 2: Generate structured research brief from user messages
@@ -206,7 +207,7 @@ async def supervisor(state: SupervisorState, config: RunnableConfig) -> Command[
         configurable_model
         .bind_tools(lead_researcher_tools)
         .with_retry(stop_after_attempt=configurable.max_structured_output_retries)
-        .with_config(research_model_config)
+        .with_config(instrumented_config(config, "supervisor", research_model_config))
     )
     
     # Step 2: Generate supervisor response based on current context
@@ -407,7 +408,7 @@ async def researcher(state: ResearcherState, config: RunnableConfig) -> Command[
         configurable_model
         .bind_tools(tools)
         .with_retry(stop_after_attempt=configurable.max_structured_output_retries)
-        .with_config(research_model_config)
+        .with_config(instrumented_config(config, "researcher", research_model_config))
     )
     
     # Step 3: Generate researcher response with system context
@@ -524,12 +525,12 @@ async def compress_research(state: ResearcherState, config: RunnableConfig):
     """
     # Step 1: Configure the compression model
     configurable = Configuration.from_runnable_config(config)
-    synthesizer_model = configurable_model.with_config({
+    synthesizer_model = configurable_model.with_config(instrumented_config(config, "compress_research", {
         "model": configurable.compression_model,
         "max_tokens": configurable.compression_model_max_tokens,
         "api_key": get_api_key_for_model(configurable.compression_model, config),
         "tags": ["langsmith:nostream"]
-    })
+    }))
     
     # Step 2: Prepare messages for compression
     researcher_messages = state.get("researcher_messages", [])
@@ -647,7 +648,7 @@ async def final_report_generation(state: AgentState, config: RunnableConfig):
             )
             
             # Generate the final report
-            final_report = await configurable_model.with_config(writer_model_config).ainvoke([
+            final_report = await configurable_model.with_config(instrumented_config(config, "final_report_generation", writer_model_config)).ainvoke([
                 HumanMessage(content=final_report_prompt)
             ])
             
