@@ -11,12 +11,76 @@ from introspection_sdk.processors.langchain_callback_handler import (
 )
 
 
+class _OpenDeepResearchIntrospectionCallbackHandler(IntrospectionCallbackHandler):
+    """Compatibility shim for SDK attributes needed by verification."""
+
+    def _patch_span_attributes(self, run_id: Any, metadata: dict[str, Any] | None) -> None:
+        span = self._spans.get(str(run_id))
+        if span is None:
+            return
+
+        attributes = getattr(span, "attributes", None) or {}
+        provider = attributes.get("gen_ai.system")
+        if provider and not attributes.get("gen_ai.provider.name"):
+            span.set_attribute("gen_ai.provider.name", provider)
+
+        agent_name = (metadata or {}).get("gen_ai.agent.name")
+        if agent_name:
+            span.set_attribute("gen_ai.agent.name", str(agent_name))
+
+    def on_chat_model_start(
+        self,
+        serialized: dict[str, Any],
+        messages: list[list[Any]],
+        *,
+        run_id: Any,
+        parent_run_id: Any | None = None,
+        tags: list[str] | None = None,
+        metadata: dict[str, Any] | None = None,
+        **kwargs: Any,
+    ) -> None:
+        super().on_chat_model_start(
+            serialized,
+            messages,
+            run_id=run_id,
+            parent_run_id=parent_run_id,
+            tags=tags,
+            metadata=metadata,
+            **kwargs,
+        )
+        self._patch_span_attributes(run_id, metadata)
+
+    def on_llm_start(
+        self,
+        serialized: dict[str, Any],
+        prompts: list[str],
+        *,
+        run_id: Any,
+        parent_run_id: Any | None = None,
+        tags: list[str] | None = None,
+        metadata: dict[str, Any] | None = None,
+        **kwargs: Any,
+    ) -> None:
+        super().on_llm_start(
+            serialized,
+            prompts,
+            run_id=run_id,
+            parent_run_id=parent_run_id,
+            tags=tags,
+            metadata=metadata,
+            **kwargs,
+        )
+        self._patch_span_attributes(run_id, metadata)
+
+
 @lru_cache(maxsize=1)
 def _introspection_handler() -> IntrospectionCallbackHandler | None:
     """Return the cached SDK callback handler when credentials are configured."""
     if not os.environ.get("INTROSPECTION_TOKEN"):
         return None
-    return IntrospectionCallbackHandler(service_name="open-deep-research")
+    return _OpenDeepResearchIntrospectionCallbackHandler(
+        service_name="open-deep-research"
+    )
 
 
 def _as_dict(config: Any) -> dict[str, Any]:
