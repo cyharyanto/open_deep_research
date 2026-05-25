@@ -7,6 +7,7 @@ from functools import lru_cache
 from typing import Any, Mapping
 
 from langchain_core.runnables import RunnableConfig
+from opentelemetry.trace import Span
 
 
 def _as_dict(config: Mapping[str, Any] | RunnableConfig | None) -> dict[str, Any]:
@@ -24,16 +25,79 @@ def _conversation_id(runtime_config: Mapping[str, Any], metadata: Mapping[str, A
     return None
 
 
+def _patch_span_attributes(span: Span | None, metadata: Mapping[str, Any] | None) -> None:
+    if span is None:
+        return
+    provider = span.attributes.get("gen_ai.system")
+    if provider and "gen_ai.provider.name" not in span.attributes:
+        span.set_attribute("gen_ai.provider.name", provider)
+    agent_name = (metadata or {}).get("gen_ai.agent.name")
+    if agent_name:
+        span.set_attribute("gen_ai.agent.name", str(agent_name))
+
+
+class DeepResearchIntrospectionCallbackHandler:
+    """Compatibility shim for current Introspection span attributes."""
+
+    def __new__(cls) -> Any:
+        from introspection_sdk.processors.langchain_callback_handler import (
+            IntrospectionCallbackHandler,
+        )
+
+        class _Handler(IntrospectionCallbackHandler):
+            def on_chat_model_start(
+                self,
+                serialized: dict[str, Any],
+                messages: list[list[Any]],
+                *,
+                run_id: Any,
+                parent_run_id: Any | None = None,
+                tags: list[str] | None = None,
+                metadata: dict[str, Any] | None = None,
+                **kwargs: Any,
+            ) -> None:
+                super().on_chat_model_start(
+                    serialized,
+                    messages,
+                    run_id=run_id,
+                    parent_run_id=parent_run_id,
+                    tags=tags,
+                    metadata=metadata,
+                    **kwargs,
+                )
+                _patch_span_attributes(self._spans.get(str(run_id)), metadata)
+
+            def on_llm_start(
+                self,
+                serialized: dict[str, Any],
+                prompts: list[str],
+                *,
+                run_id: Any,
+                parent_run_id: Any | None = None,
+                tags: list[str] | None = None,
+                metadata: dict[str, Any] | None = None,
+                **kwargs: Any,
+            ) -> None:
+                super().on_llm_start(
+                    serialized,
+                    prompts,
+                    run_id=run_id,
+                    parent_run_id=parent_run_id,
+                    tags=tags,
+                    metadata=metadata,
+                    **kwargs,
+                )
+                _patch_span_attributes(self._spans.get(str(run_id)), metadata)
+
+        return _Handler()
+
+
 @lru_cache(maxsize=1)
 def _introspection_handler() -> Any | None:
     """Create the Introspection callback handler only when credentials exist."""
     if not os.environ.get("INTROSPECTION_TOKEN"):
         return None
-    from introspection_sdk.processors.langchain_callback_handler import (
-        IntrospectionCallbackHandler,
-    )
-
-    return IntrospectionCallbackHandler()
+    return DeepResearchIntrospectionCallbackHandler()
 
 
 def with_introspection_config(
