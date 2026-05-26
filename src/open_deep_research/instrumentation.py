@@ -119,3 +119,18 @@ def with_introspection_config(
     merged["metadata"] = metadata
 
     return merged
+
+
+def flush_introspection() -> None:
+    """Flush buffered Introspection spans when the handler is initialized."""
+    handler = _introspection_handler()
+    if handler is not None:
+        handler.force_flush()
+
+
+def shutdown_introspection() -> None:
+    """Shut down the shared Introspection handler when initialized."""
+    handler = _introspection_handler()
+    if handler is not None:
+        handler.shutdown()
+    _introspection_handler.cache_clear()
