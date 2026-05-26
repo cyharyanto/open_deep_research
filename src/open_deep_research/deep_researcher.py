@@ -19,7 +19,10 @@ from langgraph.types import Command
 from open_deep_research.configuration import (
     Configuration,
 )
-from open_deep_research.introspection import with_introspection_callbacks
+from open_deep_research.introspection import (
+    with_conversation_metadata,
+    with_introspection_callbacks,
+)
 from open_deep_research.prompts import (
     clarify_with_user_instructions,
     compress_research_simple_human_message,
@@ -99,7 +102,10 @@ async def clarify_with_user(state: AgentState, config: RunnableConfig) -> Comman
         messages=get_buffer_string(messages), 
         date=get_today_str()
     )
-    response = await clarification_model.ainvoke([HumanMessage(content=prompt_content)])
+    response = await clarification_model.ainvoke(
+        [HumanMessage(content=prompt_content)],
+        config=with_conversation_metadata(config),
+    )
     
     # Step 4: Route based on clarification analysis
     if response.need_clarification:
@@ -152,7 +158,10 @@ async def write_research_brief(state: AgentState, config: RunnableConfig) -> Com
         messages=get_buffer_string(state.get("messages", [])),
         date=get_today_str()
     )
-    response = await research_model.ainvoke([HumanMessage(content=prompt_content)])
+    response = await research_model.ainvoke(
+        [HumanMessage(content=prompt_content)],
+        config=with_conversation_metadata(config),
+    )
     
     # Step 3: Initialize supervisor with research brief and instructions
     supervisor_system_prompt = lead_researcher_prompt.format(
@@ -212,7 +221,10 @@ async def supervisor(state: SupervisorState, config: RunnableConfig) -> Command[
     
     # Step 2: Generate supervisor response based on current context
     supervisor_messages = state.get("supervisor_messages", [])
-    response = await research_model.ainvoke(supervisor_messages)
+    response = await research_model.ainvoke(
+        supervisor_messages,
+        config=with_conversation_metadata(config),
+    )
     
     # Step 3: Update state and proceed to tool execution
     return Command(
@@ -413,7 +425,10 @@ async def researcher(state: ResearcherState, config: RunnableConfig) -> Command[
     
     # Step 3: Generate researcher response with system context
     messages = [SystemMessage(content=researcher_prompt)] + researcher_messages
-    response = await research_model.ainvoke(messages)
+    response = await research_model.ainvoke(
+        messages,
+        config=with_conversation_metadata(config),
+    )
     
     # Step 4: Update state and proceed to tool execution
     return Command(
@@ -549,7 +564,10 @@ async def compress_research(state: ResearcherState, config: RunnableConfig):
             messages = [SystemMessage(content=compression_prompt)] + researcher_messages
             
             # Execute compression
-            response = await synthesizer_model.ainvoke(messages)
+            response = await synthesizer_model.ainvoke(
+                messages,
+                config=with_conversation_metadata(config),
+            )
             
             # Extract raw notes from all tool and AI messages
             raw_notes_content = "\n".join([
@@ -648,9 +666,10 @@ async def final_report_generation(state: AgentState, config: RunnableConfig):
             )
             
             # Generate the final report
-            final_report = await configurable_model.with_config(writer_model_config).ainvoke([
-                HumanMessage(content=final_report_prompt)
-            ])
+            final_report = await configurable_model.with_config(writer_model_config).ainvoke(
+                [HumanMessage(content=final_report_prompt)],
+                config=with_conversation_metadata(config),
+            )
             
             # Return successful report generation
             return {
