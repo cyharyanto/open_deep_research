@@ -11,6 +11,72 @@ from introspection_sdk.processors.langchain_callback_handler import (
 )
 
 
+class DeepResearcherIntrospectionCallbackHandler(IntrospectionCallbackHandler):
+    """Compatibility shim for required Deep Researcher chat attributes."""
+
+    def _set_chat_compat_attrs(
+        self,
+        serialized: dict[str, Any],
+        run_id: Any,
+        metadata: dict[str, Any] | None,
+    ) -> None:
+        span = self._spans.get(str(run_id))
+        if span is None:
+            return
+
+        provider = self._extract_provider(serialized)
+        if provider:
+            span.set_attribute("gen_ai.provider.name", provider)
+
+        agent_name = (metadata or {}).get("gen_ai.agent.name")
+        if agent_name:
+            span.set_attribute("gen_ai.agent.name", agent_name)
+
+    def on_chat_model_start(
+        self,
+        serialized: dict[str, Any],
+        messages: list[list[Any]],
+        *,
+        run_id: Any,
+        parent_run_id: Any | None = None,
+        tags: list[str] | None = None,
+        metadata: dict[str, Any] | None = None,
+        **kwargs: Any,
+    ) -> None:
+        super().on_chat_model_start(
+            serialized,
+            messages,
+            run_id=run_id,
+            parent_run_id=parent_run_id,
+            tags=tags,
+            metadata=metadata,
+            **kwargs,
+        )
+        self._set_chat_compat_attrs(serialized, run_id, metadata)
+
+    def on_llm_start(
+        self,
+        serialized: dict[str, Any],
+        prompts: list[str],
+        *,
+        run_id: Any,
+        parent_run_id: Any | None = None,
+        tags: list[str] | None = None,
+        metadata: dict[str, Any] | None = None,
+        **kwargs: Any,
+    ) -> None:
+        super().on_llm_start(
+            serialized,
+            prompts,
+            run_id=run_id,
+            parent_run_id=parent_run_id,
+            tags=tags,
+            metadata=metadata,
+            **kwargs,
+        )
+        self._set_chat_compat_attrs(serialized, run_id, metadata)
+
+
 def _conversation_id(run_config: RunnableConfig | None) -> str | None:
     """Extract the stable LangGraph thread id from runnable config."""
     if not run_config:
@@ -26,7 +92,7 @@ def _introspection_handler() -> IntrospectionCallbackHandler | None:
     """Build the shared Introspection callback lazily when configured."""
     if not os.environ.get("INTROSPECTION_TOKEN"):
         return None
-    return IntrospectionCallbackHandler()
+    return DeepResearcherIntrospectionCallbackHandler()
 
 
 def with_introspection_config(
