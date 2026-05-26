@@ -19,6 +19,7 @@ from langgraph.types import Command
 from open_deep_research.configuration import (
     Configuration,
 )
+from open_deep_research.instrumentation import with_introspection_config
 from open_deep_research.prompts import (
     clarify_with_user_instructions,
     compress_research_simple_human_message,
@@ -84,6 +85,7 @@ async def clarify_with_user(state: AgentState, config: RunnableConfig) -> Comman
         "api_key": get_api_key_for_model(configurable.research_model, config),
         "tags": ["langsmith:nostream"]
     }
+    model_config = with_introspection_config(model_config, config, "clarify_with_user")
     
     # Configure model with structured output and retry logic
     clarification_model = (
@@ -137,6 +139,7 @@ async def write_research_brief(state: AgentState, config: RunnableConfig) -> Com
         "api_key": get_api_key_for_model(configurable.research_model, config),
         "tags": ["langsmith:nostream"]
     }
+    research_model_config = with_introspection_config(research_model_config, config, "write_research_brief")
     
     # Configure model for structured research question generation
     research_model = (
@@ -197,6 +200,7 @@ async def supervisor(state: SupervisorState, config: RunnableConfig) -> Command[
         "api_key": get_api_key_for_model(configurable.research_model, config),
         "tags": ["langsmith:nostream"]
     }
+    research_model_config = with_introspection_config(research_model_config, config, "research_supervisor")
     
     # Available tools: research delegation, completion signaling, and strategic thinking
     lead_researcher_tools = [ConductResearch, ResearchComplete, think_tool]
@@ -298,7 +302,7 @@ async def supervisor_tools(state: SupervisorState, config: RunnableConfig) -> Co
                         HumanMessage(content=tool_call["args"]["research_topic"])
                     ],
                     "research_topic": tool_call["args"]["research_topic"]
-                }, config) 
+                }, with_introspection_config({}, config, "research_supervisor")) 
                 for tool_call in allowed_conduct_research_calls
             ]
             
@@ -395,6 +399,7 @@ async def researcher(state: ResearcherState, config: RunnableConfig) -> Command[
         "api_key": get_api_key_for_model(configurable.research_model, config),
         "tags": ["langsmith:nostream"]
     }
+    research_model_config = with_introspection_config(research_model_config, config, "researcher")
     
     # Prepare system prompt with MCP context if available
     researcher_prompt = research_system_prompt.format(
@@ -524,12 +529,12 @@ async def compress_research(state: ResearcherState, config: RunnableConfig):
     """
     # Step 1: Configure the compression model
     configurable = Configuration.from_runnable_config(config)
-    synthesizer_model = configurable_model.with_config({
+    synthesizer_model = configurable_model.with_config(with_introspection_config({
         "model": configurable.compression_model,
         "max_tokens": configurable.compression_model_max_tokens,
         "api_key": get_api_key_for_model(configurable.compression_model, config),
         "tags": ["langsmith:nostream"]
-    })
+    }, config, "compress_research"))
     
     # Step 2: Prepare messages for compression
     researcher_messages = state.get("researcher_messages", [])
@@ -630,6 +635,7 @@ async def final_report_generation(state: AgentState, config: RunnableConfig):
         "api_key": get_api_key_for_model(configurable.final_report_model, config),
         "tags": ["langsmith:nostream"]
     }
+    writer_model_config = with_introspection_config(writer_model_config, config, "final_report_generation")
     
     # Step 3: Attempt report generation with token limit retry logic
     max_retries = 3
