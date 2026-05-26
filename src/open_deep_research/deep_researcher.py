@@ -432,7 +432,7 @@ async def researcher(state: ResearcherState, config: RunnableConfig) -> Command[
 async def execute_tool_safely(tool, args, config):
     """Safely execute a tool with error handling."""
     try:
-        return await tool.ainvoke(args, config)
+        return await tool.ainvoke(args, with_introspection_config({}, config, "researcher"))
     except Exception as e:
         return f"Error executing tool: {str(e)}"
 
